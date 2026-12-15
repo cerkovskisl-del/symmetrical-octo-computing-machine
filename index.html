@@ -1,348 +1,457 @@
-<!doctype html>
-<!-- SPDX-License-Identifier: MIT -->
-<!-- Copyright (c) 2026 HTML5 Games Studio. Step-by-step tutorial: https://html5gamesstudio.com/html-game-code/tower-defense -->
-<!-- Grove Guard: a complete tower defense game in one HTML file. Free to use, change and ship (MIT license). -->
-<html lang="en">
+<!DOCTYPE html>
+<html lang="lv">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grove Guard (HTML5 tower defense)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bastions — torņu aizsardzība</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #13201a; color: #eef5e9; font: 16px system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-  canvas { display: block; }
+:root{--bg:#0c1319;--pan:#15202a;--pan2:#1b2935;--ln:#2a3b4a;--tx:#e8eef3;--mu:#8aa0b1;--ac:#f2b53c}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(1200px 600px at 50% -10%,#18283a,var(--bg)) #0c1319;color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;justify-content:center;padding:10px;-webkit-user-select:none;user-select:none}
+#app{width:100%;max-width:860px;display:flex;flex-direction:column;gap:8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:8px 12px}
+.sp{flex:1}
+.st b{color:var(--ac);font-variant-numeric:tabular-nums}
+#prev{display:flex;gap:10px;font-size:13px;color:var(--mu);align-items:center}
+#prev i,.tw i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+#prog{height:5px;background:var(--pan2);border-radius:3px;overflow:hidden}
+#prog div{height:100%;width:0;background:linear-gradient(90deg,#f2b53c,#ff7a3c);transition:width .2s}
+#wrap{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--ln);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+button{font:inherit;color:var(--tx);background:#223344;border:1px solid var(--ln);border-radius:9px;padding:7px 12px;cursor:pointer;transition:background .15s,transform .1s}
+button:hover:not(:disabled){background:#2d4459}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+button.go{background:var(--ac);color:#1a1405;border-color:var(--ac);font-weight:700}
+button.big{padding:12px 34px;font-size:18px}
+.tw{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;text-align:left}
+.tw small{color:var(--mu)}
+.tw.poor{opacity:.55}
+#info{min-height:50px;color:var(--mu);font-size:14px}
+#info b{color:var(--tx)}
+.ov{position:absolute;inset:0;display:none;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:rgba(8,13,18,.86);backdrop-filter:blur(3px);text-align:center;padding:16px}
+.ov h1,.ov h2{margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:700}
+.ov h1{font-size:clamp(34px,8vw,56px)}
+.ov h2{font-size:34px}
+.mu{color:var(--mu)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
+<div id="app">
+  <div class="bar st">
+    <span title="Dzīvības">❤ <b id="lives"></b></span>
+    <span title="Zelts">🪙 <b id="gold"></b></span>
+    <span title="Vilnis">🌊 <b id="wave"></b>/25</span>
+    <span id="prev"></span>
+    <span class="sp"></span>
+    <button id="bp" title="Pauze (P)">⏸</button>
+    <button id="bs" title="Skaņa">🔊</button>
+    <button id="spd" title="Ātrums">x1</button>
+    <button id="auto" title="Automātiskie viļņi">Auto</button>
+  </div>
+  <div id="prog"><div></div></div>
+  <div id="wrap">
+    <canvas id="c"></canvas>
+    <div class="ov" id="menu" style="display:flex">
+      <h1>Bastions</h1>
+      <div class="mu">Aizstāvi bāzi 25 viļņus</div>
+      <div class="row" id="maps"></div>
+      <div class="row" id="diffs"></div>
+      <div class="mu" id="best"></div>
+      <button class="go big" id="play">Sākt spēli</button>
+    </div>
+    <div class="ov" id="ov">
+      <h2 id="ot"></h2><div id="os" class="mu"></div>
+      <div class="row"><button class="go" id="o1"></button><button id="o2"></button></div>
+    </div>
+  </div>
+  <div class="bar"><div id="towers" class="row"></div><span class="sp"></span><button class="go" id="start"></button></div>
+  <div class="bar" id="info"></div>
+</div>
+
 <script>
-// ----- Settings -----
-const COLS = 10, ROWS = 10;
-// Waypoints in grid cells. Enemies enter off the left edge and leave off the bottom.
-const PATH = [[-1, 1], [7, 1], [7, 4], [2, 4], [2, 7], [8, 7], [8, 10]];
-const START_GOLD = 120, START_LIVES = 20, WAVES = 10, MAX_LEVEL = 3;
-const TOWERS = [
-  { name: "Dart",   info: "fast shots",    cost: 50, range: 2.3, rate: 2.5, damage: 5,  color: "#4fc3f7" },
-  { name: "Cannon", info: "area damage",   cost: 90, range: 2.0, rate: 0.7, damage: 20, splash: 1.0, color: "#ffb74d" },
-  { name: "Frost",  info: "slows enemies", cost: 70, range: 1.9, rate: 1.5, damage: 3,  slow: 2.0, color: "#b39ddb" },
+const $=id=>document.getElementById(id);
+const C=50,COLS=16,ROWS=10,W=C*COLS,H=C*ROWS,MAXW=25,DPR=Math.min(2,window.devicePixelRatio||1);
+const cv=$('c'),ctx=cv.getContext('2d');cv.width=W*DPR;cv.height=H*DPR;
+const bg=document.createElement('canvas');bg.width=W*DPR;bg.height=H*DPR;
+
+const MAPS=[
+ {n:'Serpentīns',r:[[-1,1],[4,1],[4,5],[8,5],[8,2],[12,2],[12,7],[16,7]]},
+ {n:'Zigzags',r:[[-1,8],[3,8],[3,2],[6,2],[6,7],[9,7],[9,2],[12,2],[12,7],[16,7]]}
 ];
-const ENEMIES = {
-  runner: { hp: 18, speed: 1.3,  reward: 4,  size: 0.26, color: "#ef5350", lives: 1 },
-  scout:  { hp: 10, speed: 2.3,  reward: 4,  size: 0.2,  color: "#ffee58", lives: 1 },
-  brute:  { hp: 75, speed: 0.75, reward: 12, size: 0.36, color: "#a1887f", lives: 3 },
+const DIFFS=[{n:'Viegli',g:220,l:30,h:.8},{n:'Normāli',g:160,l:20,h:1},{n:'Grūti',g:130,l:12,h:1.3}];
+const TT={
+ arrow:{n:'Šāvējs',d:'Ātrs un lēts',cost:50,range:125,dmg:12,rate:.45,spd:480,col:'#4cc9f0'},
+ cannon:{n:'Lielgabals',d:'Sprādziens laukumā',cost:110,range:110,dmg:40,rate:1.5,spd:300,spl:56,col:'#f77f00'},
+ frost:{n:'Sals',d:'Palēnina ienaidniekus',cost:80,range:100,dmg:4,rate:.9,spd:380,slow:1,col:'#a8f0e2'},
+ tesla:{n:'Zibens',d:'Lec starp mērķiem',cost:140,range:105,dmg:20,rate:1.1,chain:3,col:'#c77dff'}
 };
-// Wave n: more enemies with more health. Scouts join from wave 3, brutes from wave 5.
-function waveList(n) {
-  const list = [];
-  for (let i = 0; i < 6 + n * 2; i++) list.push(n >= 5 && i % 5 === 4 ? "brute" : n >= 3 && i % 3 === 2 ? "scout" : "runner");
-  return list;
-}
-const hpScale = (n) => Math.pow(1.33, n - 1);  // +33% health per wave
+const KEYS=Object.keys(TT),TG=['Pirmais','Spēcīgākais','Vājākais','Tuvākais'];
+const SF={arrow:[620,.08,'square',.03,-300],cannon:[150,.18,'sawtooth',.06,-90],frost:[900,.12,'sine',.04,-400],tesla:[300,.14,'sawtooth',.04,500]};
+const ET={
+ grunt:{hp:30,sp:55,rw:4,col:'#e63946',r:10,dm:1},
+ runner:{hp:18,sp:105,rw:5,col:'#ffd166',r:8,dm:1},
+ swarm:{hp:9,sp:80,rw:2,col:'#7bd88f',r:6,dm:1},
+ tank:{hp:130,sp:38,rw:11,col:'#9d4edd',r:13,dm:2},
+ boss:{hp:900,sp:30,rw:80,col:'#ff4fa3',r:17,dm:5}
+};
 
-// ----- The path: straight segments, and the set of cells nothing can be built on -----
-const segs = [];
-let pathLen = 0;
-for (let i = 1; i < PATH.length; i++) {
-  const [x0, y0] = PATH[i - 1], [x1, y1] = PATH[i];
-  const len = Math.hypot(x1 - x0, y1 - y0);
-  segs.push({ x0, y0, x1, y1, len });
-  pathLen += len;
+let pts,blocked,mapI=0,diffI=1;
+let gold,lives,wave,towers,enemies,shots,fx,queue,spT,waveOn,over,paused,speed=1,auto=false,autoT=0,pick,selT,hover,kills,total,shake=0,pv=-1,time=0,menuOn=true;
+
+/* ---------- skaņa ---------- */
+let AC,mute=false;const tS={};
+function snd(k,f,d,ty='square',v=.04,sl=0){
+  if(mute)return;const n=performance.now();if(tS[k]&&n-tS[k]<70)return;tS[k]=n;
+  try{
+    AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+    const t0=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+    o.type=ty;o.frequency.setValueAtTime(f,t0);
+    if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+sl),t0+d);
+    g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);
+    o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+d);
+  }catch(e){}
 }
-const pathCells = new Set();
-for (const s of segs) for (let k = 0; k <= s.len; k++) {
-  pathCells.add(`${s.x0 + Math.sign(s.x1 - s.x0) * k},${s.y0 + Math.sign(s.y1 - s.y0) * k}`);
-}
-// Where is an enemy that has walked d cells? Walk the segments until d runs out.
-function pointAt(d) {
-  for (const s of segs) {
-    if (d <= s.len) return { x: s.x0 + (s.x1 - s.x0) * (d / s.len), y: s.y0 + (s.y1 - s.y0) * (d / s.len) };
-    d -= s.len;
+
+/* ---------- rekordi ---------- */
+const bk=()=>'bastions_'+mapI+'_'+diffI;
+const best=()=>{try{return +localStorage.getItem(bk())||0}catch(e){return 0}};
+const saveBest=w=>{try{if(w>best())localStorage.setItem(bk(),w)}catch(e){}};
+
+/* ---------- karte ---------- */
+function setMap(m){
+  mapI=m;const r=MAPS[m].r;
+  pts=r.map(([c,y])=>({x:(c+.5)*C,y:(y+.5)*C}));blocked=new Set();
+  for(let k=0;k<r.length-1;k++){
+    const[a,b]=r[k],[c,d]=r[k+1];
+    for(let x=Math.min(a,c);x<=Math.max(a,c);x++)for(let y=Math.min(b,d);y<=Math.max(b,d);y++)blocked.add(x+','+y);
   }
-  return { x: PATH[PATH.length - 1][0], y: PATH[PATH.length - 1][1] };
+  paintBg();
+}
+function paintBg(){
+  const g=bg.getContext('2d');g.setTransform(DPR,0,0,DPR,0,0);
+  let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){g.fillStyle=(c+r)%2?'#1d3828':'#21402d';g.fillRect(c*C,r*C,C,C)}
+  for(let i=0;i<260;i++){g.fillStyle=rnd()<.5?'rgba(120,200,120,.16)':'rgba(0,0,0,.14)';g.fillRect(rnd()*W,rnd()*H,2,rnd()*5+2)}
+  for(let i=0;i<40;i++){g.fillStyle=['#f2d16b','#e98fb2','#bcd7ff'][i%3];g.beginPath();g.arc(rnd()*W,rnd()*H,1.8,0,7);g.fill()}
+  const P=()=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y))};
+  g.lineJoin='round';g.lineCap='butt';
+  P();g.strokeStyle='#2c2215';g.lineWidth=C*.96;g.stroke();
+  P();g.strokeStyle='#6f5c3d';g.lineWidth=C*.84;g.stroke();
+  P();g.strokeStyle='#8f7a55';g.lineWidth=C*.66;g.stroke();
+  for(let i=0;i<160;i++){
+    const k=Math.floor(rnd()*(pts.length-1)),a=pts[k],b=pts[k+1],t=rnd();
+    g.fillStyle=rnd()<.5?'rgba(0,0,0,.18)':'rgba(255,255,255,.1)';
+    g.beginPath();g.arc(a.x+(b.x-a.x)*t+(rnd()-.5)*26,a.y+(b.y-a.y)*t+(rnd()-.5)*26,1+rnd()*2,0,7);g.fill();
+  }
+  const r=MAPS[mapI].r;
+  g.fillStyle='#3ddc84';g.fillRect(0,r[0][1]*C+6,5,C-12);
+  g.fillStyle='#ff5a5a';g.fillRect(W-5,r[r.length-1][1]*C+6,5,C-12);
+  const v=g.createRadialGradient(W/2,H/2,H*.4,W/2,H/2,W*.65);
+  v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=v;g.fillRect(0,0,W,H);
 }
 
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-let W = 0, H = 0, cell = 40, ox = 0, oy = 0, buttons = [];
+/* ---------- palīgfunkcijas ---------- */
+const upCost=x=>Math.round(TT[x.k].cost*.8*x.lv);
+const refund=x=>Math.round(x.spent*.7);
+const stats=x=>{const T=TT[x.k],l=x.lv-1;return{dmg:T.dmg*(1+.6*l),range:T.range*(1+.08*l),rate:T.rate*(1-.1*l),slow:T.slow?[.55,.45,.35][l]:1}};
+const canBuild=(c,r)=>c>=0&&c<COLS&&r>=0&&r<ROWS&&!blocked.has(c+','+r)&&!towers.some(x=>x.c===c&&x.r===r);
 
-// ----- Sizing: map on the left and shop on the right when wide, shop below when tall -----
-function resize() {
-  const dpr = window.devicePixelRatio || 1;
-  W = window.innerWidth; H = window.innerHeight;
-  canvas.style.width = W + "px"; canvas.style.height = H + "px";
-  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const hud = 44, wide = W > H * 1.1;
-  cell = Math.max(16, Math.floor(wide ? Math.min((W - 230) / COLS, (H - hud - 8) / ROWS) : Math.min((W - 8) / COLS, (H - hud - 170) / ROWS)));
-  ox = wide ? 8 : (W - cell * COLS) / 2; oy = hud;
-  const p = wide ? { x: ox + cell * COLS + 12, y: hud, w: W - ox - cell * COLS - 22, h: H - hud - 10 }
-                 : { x: 8, y: oy + cell * ROWS + 10, w: W - 16, h: H - oy - cell * ROWS - 18 };
-  const g = 8;
-  if (wide) {
-    const bh = Math.min(76, (p.h - g * 4) / 5);
-    buttons = [0, 1, 2, "wave", "speed"].map((id, i) => ({ id, x: p.x, y: p.y + i * (bh + g), w: p.w, h: bh }));
-  } else {
-    const bw = (p.w - g * 2) / 3, h1 = Math.min(90, p.h * 0.55), h2 = Math.min(64, p.h - h1 - g);
-    buttons = [0, 1, 2].map((id) => ({ id, x: p.x + id * (bw + g), y: p.y, w: bw, h: h1 }));
-    buttons.push({ id: "wave", x: p.x, y: p.y + h1 + g, w: bw * 2 + g, h: h2 }, { id: "speed", x: p.x + (bw + g) * 2, y: p.y + h1 + g, w: bw, h: h2 });
+function buildWave(n){
+  const q=[];
+  for(let i=0;i<5+n*2;i++)q.push('grunt');
+  if(n>=3)for(let i=0;i<n;i++)q.push('runner');
+  if(n>=5)for(let i=0;i<Math.floor(n/2);i++)q.push('tank');
+  if(n>=7)for(let i=0;i<(n-4)*2;i++)q.push('swarm');
+  if(n%5===0)for(let i=0;i<n/5;i++)q.push('boss');
+  for(let i=q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[q[i],q[j]]=[q[j],q[i]]}
+  return q;
+}
+function preview(n){
+  const c={};buildWave(n).forEach(k=>c[k]=(c[k]||0)+1);
+  return Object.keys(ET).filter(k=>c[k]).map(k=>`<span><i style="background:${ET[k].col}"></i>${c[k]}</span>`).join('');
+}
+function burst(x,y,col,n){
+  for(let i=0;i<n;i++){const a=Math.random()*6.28,s=40+Math.random()*80;fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.4+Math.random()*.3,col})}
+}
+function hurt(e,d){
+  if(e.dead)return;e.hp-=d;
+  if(e.hp<=0){
+    e.dead=1;gold+=e.rw;kills++;burst(e.x,e.y,e.col,8);
+    fx.push({txt:'+'+e.rw,x:e.x,y:e.y-10,vy:-32,l:.8,col:'#ffd54a'});snd('k',300,.08,'triangle',.05,200);
   }
 }
 
-// ----- Game state -----
-let state = "ready";                 // ready → playing → won | lost
-let gold, lives, wave, waveActive, queue, spawnTimer, towers, enemies, shots, booms;
-let selected = 0, speed = 1, cursor = { x: 4, y: 2 }, usingKeys = false, toast = null, endedAt = 0, last = 0;
-
-function begin() {
-  if (state !== "ready" && performance.now() - endedAt < 800) return;
-  gold = START_GOLD; lives = START_LIVES; wave = 0; waveActive = false;
-  queue = []; spawnTimer = 0; towers = []; enemies = []; shots = []; booms = [];
-  state = "playing";
-  say("Build a tower or two, then start wave 1", 3);
+/* ---------- stāvoklis ---------- */
+function reset(){
+  const D=DIFFS[diffI];
+  gold=D.g;lives=D.l;wave=0;towers=[];enemies=[];shots=[];fx=[];queue=[];spT=0;waveOn=false;over=false;paused=false;
+  selT=null;pick='arrow';kills=0;total=1;autoT=0;pv=-1;$('ov').style.display='none';build();info();ui();
+}
+function startWave(){
+  if(waveOn||over||menuOn||paused||wave>=MAXW)return;
+  wave++;queue=buildWave(wave);total=queue.length;waveOn=true;spT=0;snd('w',330,.3,'triangle',.06,300);ui();
+}
+function spawn(k){
+  const E=ET[k],m=(1+.16*wave+.012*wave*wave)*DIFFS[diffI].h;
+  enemies.push({k,x:pts[0].x,y:pts[0].y,seg:0,dist:0,hp:E.hp*m,max:E.hp*m,sp:E.sp,rw:Math.round(E.rw*(1+.03*wave)),r:E.r,dm:E.dm,col:E.col,slow:1,slowT:0});
+}
+function showOv(t,s,b1,f1,b2,f2){
+  $('ot').textContent=t;$('os').textContent=s;$('o1').textContent=b1;$('o1').onclick=f1;$('o2').textContent=b2;$('o2').onclick=f2;$('ov').style.display='flex';
+}
+function toMenu(){menuOn=true;paused=false;$('ov').style.display='none';$('menu').style.display='flex';menuUI()}
+function end(w){
+  over=true;saveBest(w?MAXW:wave);
+  showOv(w?'Uzvara!':'Bāze krita',`Vilnis: ${wave} · nogalināti: ${kills} · labākais: ${best()}`,'Spēlēt vēlreiz',reset,'Izvēlne',toMenu);
+}
+function togglePause(){
+  if(over||menuOn)return;paused=!paused;
+  if(paused)showOv('Pauze','','Turpināt',togglePause,'Izvēlne',toMenu);else $('ov').style.display='none';
 }
 
-// Tower stats grow with level: more damage, a little more range and fire rate.
-const damage = (t) => TOWERS[t.type].damage * Math.pow(1.6, t.level - 1);
-const range = (t) => TOWERS[t.type].range + 0.3 * (t.level - 1);
-const rate = (t) => TOWERS[t.type].rate * (1 + 0.15 * (t.level - 1));
-const upgradeCost = (t) => Math.round(TOWERS[t.type].cost * 0.75 * t.level);
-const say = (text, t = 1.6) => { toast = { text, t }; };
-
-function buildOrUpgrade(gx, gy) {
-  if (pathCells.has(`${gx},${gy}`)) return say("Build on the grass, not the path");
-  const t = towers.find((t) => t.gx === gx && t.gy === gy);
-  if (t) {
-    if (t.level >= MAX_LEVEL) return say("Already at max level");
-    const c = upgradeCost(t);
-    if (gold < c) return say(`Upgrade costs ${c} gold`);
-    gold -= c; t.level++;
-    return say(`${TOWERS[t.type].name} upgraded to level ${t.level}`);
-  }
-  const type = TOWERS[selected];
-  if (gold < type.cost) return say(`${type.name} costs ${type.cost} gold`);
-  gold -= type.cost;
-  towers.push({ gx, gy, type: selected, level: 1, cd: 0, angle: 0 });
+/* ---------- saskarne ---------- */
+function menuUI(){
+  const fill=(id,arr,cur,fn)=>{const el=$(id);el.innerHTML='';arr.forEach((m,i)=>{const b=document.createElement('button');b.textContent=m.n;if(i===cur)b.className='on';b.onclick=()=>{fn(i);menuUI()};el.appendChild(b)})};
+  fill('maps',MAPS,mapI,setMap);fill('diffs',DIFFS,diffI,i=>{diffI=i});
+  $('best').textContent='Labākais: '+best()+' / '+MAXW+' vilnis';
+}
+function build(){
+  const box=$('towers');box.innerHTML='';
+  KEYS.forEach((k,i)=>{
+    const T=TT[k],b=document.createElement('button');b.className='tw';b.dataset.k=k;
+    b.innerHTML=`<span><i style="background:${T.col}"></i>${i+1}. ${T.n} · ${T.cost}🪙</span><small>${T.d}</small>`;
+    b.onclick=()=>choose(pick===k?null:k);box.appendChild(b);
+  });
+}
+function choose(k){pick=k;selT=null;info();ui()}
+function info(){
+  const el=$('info');
+  if(selT){
+    const s=stats(selT),mx=selT.lv>=3,T=TT[selT.k];
+    el.innerHTML=`<span><b style="color:${T.col}">${T.n}</b> · līm. ${selT.lv}/3 · kaitējums ${Math.round(s.dmg)} · rādiuss ${Math.round(s.range)}</span><span class="sp"></span><button id="tg">Mērķis: ${TG[selT.tg]}</button><button id="up">${mx?'Maksimums':'Uzlabot '+upCost(selT)+'🪙'}</button><button id="sl">Pārdot +${refund(selT)}🪙</button>`;
+    $('tg').onclick=()=>{selT.tg=(selT.tg+1)%4;info()};$('up').onclick=upgrade;$('sl').onclick=sell;
+  }else el.innerHTML='<span>Izvēlies torni (1–4) un uzklikšķini uz zāliena. Atstarpe — vilnis · P — pauze · T — mērķis · U — uzlabot.</span>';
+}
+function ui(){
+  $('gold').textContent=gold;$('lives').textContent=lives;$('wave').textContent=wave;
+  const s=$('start');s.disabled=waveOn||over||menuOn||paused||wave>=MAXW;
+  s.textContent=waveOn?'Vilnis notiek…':'Sākt vilni '+Math.min(MAXW,wave+1);
+  document.querySelectorAll('#towers button').forEach(b=>{b.classList.toggle('on',b.dataset.k===pick);b.classList.toggle('poor',gold<TT[b.dataset.k].cost)});
+  const u=$('up');if(u&&selT)u.disabled=selT.lv>=3||gold<upCost(selT);
+  if(pv!==wave){pv=wave;$('prev').innerHTML=wave<MAXW?'Nākamie: '+preview(wave+1):''}
+  $('prog').firstChild.style.width=(waveOn?(1-(queue.length+enemies.length)/total)*100:0)+'%';
+}
+function upgrade(){
+  const x=selT;if(!x||x.lv>=3||gold<upCost(x))return;
+  const c=upCost(x);gold-=c;x.spent+=c;x.lv++;burst(x.x,x.y,TT[x.k].col,12);snd('u',520,.15,'triangle',.06,400);info();ui();
+}
+function sell(){
+  if(!selT)return;gold+=refund(selT);burst(selT.x,selT.y,'#ffd54a',10);towers=towers.filter(x=>x!==selT);selT=null;info();ui();
 }
 
-function nextWave() {
-  if (waveActive || wave >= WAVES) return;
-  wave++;
-  queue = waveList(wave);
-  waveActive = true; spawnTimer = 0;
-}
+/* ---------- simulācija ---------- */
+function update(dt){
+  if(over)return;
+  shake=Math.max(0,shake-dt);
+  if(queue.length){spT-=dt;if(spT<=0){spawn(queue.pop());spT=Math.max(.3,.9-wave*.025)}}
 
-// ----- Update -----
-function update(dt) {
-  if (state !== "playing") return;
-  // Spawn the next enemy of the wave when the timer runs out.
-  if (waveActive && queue.length && (spawnTimer -= dt) <= 0) {
-    const kind = queue.shift(), hp = ENEMIES[kind].hp * hpScale(wave);
-    enemies.push({ kind, d: 0, hp, maxHp: hp, slowT: 0, ...pointAt(0) });
-    spawnTimer = kind === "brute" ? 1.3 : 0.75;
-  }
-  // Enemies walk along the path (half speed while slowed). Reaching the end costs lives.
-  for (const e of enemies) {
-    const k = ENEMIES[e.kind];
-    e.slowT = Math.max(0, e.slowT - dt);
-    e.d += k.speed * (e.slowT > 0 ? 0.5 : 1) * dt;
-    if (e.d >= pathLen) { e.done = true; lives -= k.lives; }
-    else Object.assign(e, pointAt(e.d));
-  }
-  // Towers aim at the enemy in range that is furthest along the path, and fire when reloaded.
-  for (const t of towers) {
-    t.cd = Math.max(0, t.cd - dt);
-    let target = null;
-    for (const e of enemies) {
-      if (e.done || e.hp <= 0 || Math.hypot(e.x - t.gx, e.y - t.gy) > range(t)) continue;
-      if (!target || e.d > target.d) target = e;
+  for(const e of enemies){
+    e.slowT-=dt;
+    let m=e.sp*(e.slowT>0?e.slow:1)*dt;e.dist+=m;
+    while(m>0&&e.seg<pts.length-1){
+      const a=pts[e.seg+1],dx=a.x-e.x,dy=a.y-e.y,d=Math.hypot(dx,dy);
+      if(d<=m){e.x=a.x;e.y=a.y;e.seg++;m-=d}else{e.x+=dx/d*m;e.y+=dy/d*m;m=0}
     }
-    if (!target) continue;
-    t.angle = Math.atan2(target.y - t.gy, target.x - t.gx);
-    if (t.cd === 0) { t.cd = 1 / rate(t); shots.push({ x: t.gx, y: t.gy, tower: t, target, tx: target.x, ty: target.y }); }
+    if(e.seg>=pts.length-1){lives-=e.dm;e.dead=1;shake=.35;burst(e.x,e.y,'#ff4d4d',12);snd('l',120,.3,'sawtooth',.08,-60)}
   }
-  // Shots home in at 9 cells a second. If the target dies first, they land where it was.
-  for (const s of shots) {
-    if (!s.target.done && s.target.hp > 0) { s.tx = s.target.x; s.ty = s.target.y; }
-    const dx = s.tx - s.x, dy = s.ty - s.y, dist = Math.hypot(dx, dy), step = 9 * dt;
-    if (dist <= step) { hit(s); s.hit = true; } else { s.x += (dx / dist) * step; s.y += (dy / dist) * step; }
-  }
-  shots = shots.filter((s) => !s.hit);
-  for (const e of enemies) if (e.hp <= 0 && !e.done) { gold += ENEMIES[e.kind].reward; e.done = true; }
-  enemies = enemies.filter((e) => !e.done);
-  for (const b of booms) b.t -= dt;
-  booms = booms.filter((b) => b.t > 0);
 
-  if (lives <= 0) { lives = 0; state = "lost"; endedAt = performance.now(); }
-  else if (waveActive && !queue.length && !enemies.length) {
-    waveActive = false;
-    const bonus = 20 + wave * 5;
-    gold += bonus;
-    if (wave === WAVES) { state = "won"; endedAt = performance.now(); } else say(`Wave ${wave} cleared: +${bonus} gold`);
+  for(const x of towers){
+    x.cd-=dt;x.rec=Math.max(0,x.rec-dt*6);
+    const s=stats(x),T=TT[x.k];let best=null,bs=-1e9;
+    for(const e of enemies){
+      if(e.dead)continue;
+      const d=Math.hypot(e.x-x.x,e.y-x.y);if(d>s.range)continue;
+      const sc=x.tg===0?e.dist:x.tg===1?e.hp:x.tg===2?-e.hp:-d;
+      if(sc>bs){bs=sc;best=e}
+    }
+    if(!best)continue;
+    x.ang=Math.atan2(best.y-x.y,best.x-x.x);
+    if(x.cd>0)continue;
+    x.cd=s.rate;x.rec=1;snd(x.k,...SF[x.k]);
+    if(T.chain){
+      const hit=[best];let cur=best;
+      for(let n=1;n<T.chain;n++){
+        let nx=null,nd=75;
+        for(const e of enemies)if(!e.dead&&!hit.includes(e)){const d=Math.hypot(e.x-cur.x,e.y-cur.y);if(d<nd){nd=d;nx=e}}
+        if(!nx)break;hit.push(nx);cur=nx;
+      }
+      let px=x.x,py=x.y;
+      hit.forEach((e,i)=>{hurt(e,s.dmg*(i?.7:1));fx.push({bolt:1,x:px,y:py,x2:e.x,y2:e.y,l:.18,col:T.col});px=e.x;py=e.y});
+    }else shots.push({x:x.x,y:x.y,tg:best,tx:best.x,ty:best.y,dmg:s.dmg,sl:s.slow,sp:T.spd,spl:T.spl||0,col:T.col});
   }
+
+  for(const s of shots){
+    if(s.tg&&!s.tg.dead){s.tx=s.tg.x;s.ty=s.tg.y}
+    const dx=s.tx-s.x,dy=s.ty-s.y,d=Math.hypot(dx,dy),m=s.sp*dt;
+    if(d<=m+4){
+      s.done=1;
+      if(s.spl){
+        for(const e of enemies)if(Math.hypot(e.x-s.tx,e.y-s.ty)<=s.spl)hurt(e,s.dmg);
+        fx.push({ring:1,x:s.tx,y:s.ty,r:s.spl,l:.3,col:s.col});shake=Math.max(shake,.08);
+      }else if(s.tg&&!s.tg.dead){
+        hurt(s.tg,s.dmg);
+        if(s.sl<1&&!s.tg.dead){s.tg.slow=s.sl;s.tg.slowT=1.6}
+      }
+      burst(s.tx,s.ty,s.col,4);
+    }else{s.x+=dx/d*m;s.y+=dy/d*m}
+  }
+
+  for(const p of fx){p.l-=dt;p.x+=(p.vx||0)*dt;p.y+=(p.vy||0)*dt}
+  enemies=enemies.filter(e=>!e.dead);shots=shots.filter(s=>!s.done);fx=fx.filter(p=>p.l>0);
+
+  if(lives<=0){lives=0;end(false)}
+  else if(waveOn&&!queue.length&&!enemies.length){
+    waveOn=false;const b=20+wave*4;gold+=b;autoT=3;
+    fx.push({txt:'Vilnis pabeigts! +'+b+'🪙',x:W/2,y:H/2,vy:-18,l:1.8,col:'#ffffff',big:1});
+    if(wave>=MAXW)end(true);
+  }
+  if(!waveOn&&auto&&!over&&wave<MAXW){autoT-=dt;if(autoT<=0)startWave()}
 }
 
-function hit(s) {
-  const type = TOWERS[s.tower.type], dmg = damage(s.tower);
-  if (type.splash) {
-    for (const e of enemies) if (!e.done && Math.hypot(e.x - s.tx, e.y - s.ty) <= type.splash) e.hp -= dmg;
-    booms.push({ x: s.tx, y: s.ty, r: type.splash, t: 0.25 });
-  } else if (!s.target.done && s.target.hp > 0) {
-    s.target.hp -= dmg;
-    if (type.slow) s.target.slowT = type.slow;
-  }
+/* ---------- zīmēšana ---------- */
+function ring(x,y,r,col){
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=col+'1a';ctx.fill();ctx.strokeStyle=col+'99';ctx.lineWidth=1.5;ctx.stroke();
 }
-
-// ----- Drawing -----
-const px = (gx) => ox + (gx + 0.5) * cell, py = (gy) => oy + (gy + 0.5) * cell;
-
-function text(str, x, y, size, align = "left", color = "#eef5e9", weight = 600) {
-  ctx.font = `${weight} ${size}px system-ui, sans-serif`;
-  ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "middle";
-  ctx.fillText(str, x, y);
-}
-
-function circle(x, y, r, fill, stroke) {
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
-}
-
-function draw() {
-  ctx.fillStyle = "#13201a"; ctx.fillRect(0, 0, W, H);
-  // Map: grass checkerboard, sandy path.
-  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-    ctx.fillStyle = pathCells.has(`${x},${y}`) ? "#c9a96e" : (x + y) % 2 ? "#3e7a3f" : "#43833f";
-    ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+function drawTower(x){
+  const T=TT[x.k],col=T.col,px=x.x,py=x.y;
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(px+2,py+5,19,15,0,0,7);ctx.fill();
+  ctx.fillStyle='#2b3a49';ctx.strokeStyle=x===selT?'#ffffff':(x.lv>=3?'#ffd54a':col);ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.arc(px,py,18,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#1f2b37';ctx.beginPath();ctx.arc(px,py,13,0,7);ctx.fill();
+  ctx.save();ctx.translate(px,py);ctx.rotate(x.ang);
+  if(x.k==='arrow'){ctx.fillStyle=col;ctx.fillRect(-2-x.rec*3,-2.5,20,5);ctx.fillRect(2,-9,3,18)}
+  else if(x.k==='cannon'){ctx.fillStyle='#d0d7de';ctx.fillRect(-4-x.rec*5,-6,22,12);ctx.fillStyle=col;ctx.fillRect(14-x.rec*5,-7,5,14)}
+  else if(x.k==='frost'){
+    ctx.rotate(time*.8-x.ang);ctx.fillStyle=col;ctx.beginPath();
+    for(let i=0;i<6;i++){const a=i*1.047;ctx.lineTo(Math.cos(a)*11,Math.sin(a)*11);ctx.lineTo(Math.cos(a+.52)*5,Math.sin(a+.52)*5)}
+    ctx.closePath();ctx.fill();
   }
-  // Range preview under the cursor: the selected tower on empty grass, or the tower that's there.
-  const inMap = cursor.x >= 0 && cursor.y >= 0 && cursor.x < COLS && cursor.y < ROWS;
-  if (inMap && state === "playing") {
-    const t = towers.find((t) => t.gx === cursor.x && t.gy === cursor.y);
-    const free = !t && !pathCells.has(`${cursor.x},${cursor.y}`);
-    if (t || free) circle(px(cursor.x), py(cursor.y), (t ? range(t) : TOWERS[selected].range) * cell, "rgba(255, 255, 255, 0.1)", "rgba(255, 255, 255, 0.4)");
-    ctx.strokeStyle = free || t ? "#ffffff" : "#ff8a80"; ctx.lineWidth = 2;
-    ctx.strokeRect(ox + cursor.x * cell + 1, oy + cursor.y * cell + 1, cell - 2, cell - 2);
-  }
-  // Towers: a base, a barrel pointing at the target and one pip per level.
-  for (const t of towers) {
-    const x = px(t.gx), y = py(t.gy), type = TOWERS[t.type];
-    circle(x, y, cell * 0.38, "#24302a");
-    circle(x, y, cell * 0.28, type.color);
-    ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = cell * 0.14;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(t.angle) * cell * 0.4, y + Math.sin(t.angle) * cell * 0.4); ctx.stroke();
-    for (let l = 0; l < t.level; l++) circle(x - cell * 0.2 + l * cell * 0.2, y + cell * 0.38, cell * 0.06, "#fff");
-  }
-  // Enemies, shots and blasts are clipped to the map so they can enter and leave off the edges.
-  ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, cell * COLS, cell * ROWS); ctx.clip();
-  for (const e of enemies) {
-    const k = ENEMIES[e.kind], x = px(e.x), y = py(e.y), r = k.size * cell;
-    circle(x, y, r, e.slowT > 0 ? "#90caf9" : k.color, "#1b1b1b");
-    ctx.fillStyle = "#1b1b1b"; ctx.fillRect(x - r, y - r - 7, r * 2, 4);
-    ctx.fillStyle = "#76ff03"; ctx.fillRect(x - r, y - r - 7, r * 2 * Math.max(0, e.hp / e.maxHp), 4);
-  }
-  for (const s of shots) circle(px(s.x), py(s.y), Math.max(2, cell * 0.07), TOWERS[s.tower.type].color);
-  for (const b of booms) circle(px(b.x), py(b.y), b.r * cell * (1.2 - b.t * 2), null, `rgba(255, 183, 77, ${b.t * 4})`);
   ctx.restore();
-
-  // Top bar.
-  const s = Math.min(1, W / 420);
-  text(`Wave ${wave}/${WAVES}`, 12, 22, 17 * s);
-  text(`♥ ${lives}`, W / 2, 22, 17 * s, "center", "#ff8a80");
-  text(`${gold} gold`, W - 12, 22, 17 * s, "right", "#ffd54f");
-
-  // Shop buttons.
-  for (const b of buttons) {
-    const isTower = typeof b.id === "number", type = isTower ? TOWERS[b.id] : null;
-    const on = isTower ? b.id === selected : b.id === "wave" ? !waveActive && wave < WAVES : speed > 1;
-    ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 8);
-    ctx.fillStyle = on ? "#2f5d3f" : "#1d2c24"; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = on ? "#a5d6a7" : "#33463b"; ctx.stroke();
-    const fs = Math.max(12, Math.min(17, b.h * 0.24)), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    if (isTower) {
-      const poor = gold < type.cost;
-      circle(b.x + Math.min(22, b.w * 0.16), cy, Math.min(10, b.h * 0.14), type.color);
-      const tx = b.x + Math.min(40, b.w * 0.3);
-      const rows = b.w < 150 ? [type.name, `${type.cost} gold`] : [`${b.id + 1}  ${type.name}`, `${type.cost} gold · ${type.info}`];
-      text(rows[0], tx, cy - fs * 0.6, fs, "left");
-      text(rows[1], tx, cy + fs * 0.65, fs * 0.8, "left", poor ? "#ff8a80" : "#c5d8c9", 500);
-    } else if (b.id === "wave") {
-      text(waveActive ? `Wave ${wave} in progress` : wave < WAVES ? `Start wave ${wave + 1}` : "Last wave", cx, cy, fs, "center", on ? "#fff" : "#8aa395");
-    } else text(`Speed ×${speed}`, cx, cy, fs, "center");
+  if(x.k==='tesla'){
+    ctx.fillStyle=col;ctx.globalAlpha=.6+.4*Math.sin(time*9+px);ctx.beginPath();ctx.arc(px,py,7,0,7);ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(px,py,11,time*4,time*4+2);ctx.stroke();
+  }else{ctx.fillStyle=col;ctx.beginPath();ctx.arc(px,py,5,0,7);ctx.fill()}
+  ctx.fillStyle='#ffd54a';
+  for(let i=0;i<x.lv;i++){ctx.beginPath();ctx.arc(px-(x.lv-1)*4+i*8,py+22,2.5,0,7);ctx.fill()}
+}
+function drawEnemy(e){
+  const b=Math.sin(time*10+e.dist*.1)*1.5,y=e.y+b;
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(e.x,e.y+e.r*.7,e.r,e.r*.5,0,0,7);ctx.fill();
+  ctx.fillStyle=e.col;ctx.strokeStyle=e.slowT>0?'#8be9fd':'rgba(0,0,0,.55)';ctx.lineWidth=e.slowT>0?3:2;
+  ctx.beginPath();ctx.arc(e.x,y,e.r,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.25)';ctx.beginPath();ctx.arc(e.x-e.r*.3,y-e.r*.3,e.r*.4,0,7);ctx.fill();
+  for(const s of[-1,1]){
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(e.x+s*e.r*.35,y-1,e.r*.22,0,7);ctx.fill();
+    ctx.fillStyle='#111';ctx.beginPath();ctx.arc(e.x+s*e.r*.35+1,y-1,e.r*.1,0,7);ctx.fill();
   }
-
-  if (toast) {
-    ctx.font = "700 14px system-ui, sans-serif";
-    const tw = ctx.measureText(toast.text).width + 20, tx = ox + (cell * COLS) / 2, ty = oy + cell * ROWS - 20;
-    ctx.fillStyle = "rgba(0, 0, 0, 0.7)"; ctx.fillRect(tx - tw / 2, ty - 13, tw, 26);
-    text(toast.text, tx, ty, 14, "center", "#fff", 700);
+  if(e.k==='tank'){ctx.strokeStyle='#cbb2ff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(e.x,y,e.r-1,0,7);ctx.stroke()}
+  if(e.k==='boss'){
+    ctx.fillStyle='#ffd54a';
+    for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(e.x+i*6-3,y-e.r+2);ctx.lineTo(e.x+i*6,y-e.r-7);ctx.lineTo(e.x+i*6+3,y-e.r+2);ctx.fill()}
   }
+  const w=e.r*2+4,oy=e.r+(e.k==='boss'?15:9);
+  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(e.x-w/2,e.y-oy,w,4);
+  ctx.fillStyle=e.hp/e.max>.5?'#4ade80':e.hp/e.max>.25?'#facc15':'#f87171';
+  ctx.fillRect(e.x-w/2,e.y-oy,w*Math.max(0,e.hp/e.max),4);
+}
+function draw(){
+  const sx=shake>0?(Math.random()-.5)*shake*16:0,sy=shake>0?(Math.random()-.5)*shake*16:0;
+  ctx.setTransform(DPR,0,0,DPR,sx*DPR,sy*DPR);
+  ctx.drawImage(bg,0,0,W,H);
 
-  if (state !== "playing") {
-    ctx.fillStyle = "rgba(8, 16, 11, 0.85)"; ctx.fillRect(0, 0, W, H);
-    const cx = W / 2, cy = H / 2;
-    if (state === "ready") {
-      text("Grove Guard", cx, cy - 96 * s, 38 * s, "center", "#a5d6a7", 800);
-      text(`Stop ${WAVES} waves of creeps from crossing the grove.`, cx, cy - 44 * s, 16 * s, "center");
-      text("Pick a tower, then tap the grass beside the path.", cx, cy - 18 * s, 16 * s, "center");
-      text("Tap a tower again to upgrade it.", cx, cy + 8 * s, 16 * s, "center");
-      text("Keys: 1–3 tower, arrows move, Enter build,", cx, cy + 46 * s, 14 * s, "center", "#c5d8c9", 500);
-      text("Space next wave, F speed", cx, cy + 68 * s, 14 * s, "center", "#c5d8c9", 500);
-      text("Tap or press Enter to start", cx, cy + 108 * s, 18 * s, "center", "#ffd54f", 700);
-    } else {
-      text(state === "won" ? "The grove is safe!" : "The grove has fallen", cx, cy - 50 * s, 32 * s, "center", "#a5d6a7", 800);
-      text(state === "won" ? `All ${WAVES} waves held with ${lives} lives left` : `You held out until wave ${wave}`, cx, cy, 17 * s, "center");
-      text("Tap or press Enter to play again", cx, cy + 50 * s, 18 * s, "center", "#ffd54f", 700);
-    }
+  if(hover){
+    const ht=towers.find(x=>x.c===hover.c&&x.r===hover.r);
+    if(pick){
+      const ok=canBuild(hover.c,hover.r);
+      ctx.fillStyle=ok?'rgba(61,220,132,.25)':'rgba(255,77,77,.25)';ctx.fillRect(hover.c*C,hover.r*C,C,C);
+      if(ok)ring((hover.c+.5)*C,(hover.r+.5)*C,TT[pick].range,TT[pick].col);
+    }else if(ht&&ht!==selT)ring(ht.x,ht.y,stats(ht).range,'#ffffff');
+  }
+  if(selT)ring(selT.x,selT.y,stats(selT).range,'#ffffff');
+
+  towers.forEach(drawTower);
+  enemies.forEach(drawEnemy);
+  for(const s of shots){
+    ctx.fillStyle=s.col+'44';ctx.beginPath();ctx.arc(s.x,s.y,s.spl?9:6,0,7);ctx.fill();
+    ctx.fillStyle=s.spl?'#2a2a2a':s.col;ctx.strokeStyle=s.col;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(s.x,s.y,s.spl?5:3,0,7);ctx.fill();ctx.stroke();
+  }
+  ctx.textAlign='center';
+  for(const p of fx){
+    if(p.ring){
+      ctx.globalAlpha=p.l/.3;ctx.strokeStyle=p.col;ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r*(1-p.l/.3),0,7);ctx.stroke();
+    }else if(p.bolt){
+      ctx.globalAlpha=p.l/.18;ctx.strokeStyle=p.col;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(p.x,p.y);
+      for(let i=1;i<4;i++){const t=i/4;ctx.lineTo(p.x+(p.x2-p.x)*t+(Math.random()-.5)*12,p.y+(p.y2-p.y)*t+(Math.random()-.5)*12)}
+      ctx.lineTo(p.x2,p.y2);ctx.stroke();
+    }else if(p.txt){
+      ctx.globalAlpha=Math.min(1,p.l*2);ctx.font=(p.big?'bold 22px':'bold 13px')+' system-ui,sans-serif';
+      ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText(p.txt,p.x,p.y);ctx.fillStyle=p.col;ctx.fillText(p.txt,p.x,p.y);
+    }else{ctx.globalAlpha=Math.min(1,p.l*3);ctx.fillStyle=p.col;ctx.fillRect(p.x,p.y,3,3)}
+    ctx.globalAlpha=1;
   }
 }
 
-// ----- Main loop -----
-function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  // Fast-forward runs the same update twice, so the rules behave exactly as at normal speed.
-  for (let i = 0; i < speed; i++) update(dt);
-  if (toast && (toast.t -= dt) <= 0) toast = null;
-  draw();
-  requestAnimationFrame(loop);
+/* ---------- ievade ---------- */
+function cellAt(e){
+  const b=cv.getBoundingClientRect();
+  return{c:Math.floor((e.clientX-b.left)*W/b.width/C),r:Math.floor((e.clientY-b.top)*H/b.height/C)};
 }
-
-// ----- Input: tap or click the shop and the map; keyboard moves a cursor -----
-function press(b) {
-  if (typeof b.id === "number") selected = b.id;
-  else if (b.id === "wave") nextWave();
-  else speed = speed === 1 ? 2 : 1;
-}
-
-function cellAt(x, y) { return { x: Math.floor((x - ox) / cell), y: Math.floor((y - oy) / cell) }; }
-
-canvas.addEventListener("pointerdown", (e) => {
-  usingKeys = false;
-  if (state !== "playing") { begin(); return; }
-  const b = buttons.find((b) => e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h);
-  if (b) { press(b); return; }
-  const c = cellAt(e.clientX, e.clientY);
-  if (c.x >= 0 && c.y >= 0 && c.x < COLS && c.y < ROWS) { cursor = c; buildOrUpgrade(c.x, c.y); }
+cv.addEventListener('pointermove',e=>{hover=cellAt(e)});
+cv.addEventListener('pointerleave',()=>{hover=null});
+cv.addEventListener('pointerdown',e=>{
+  if(over||menuOn||paused)return;
+  const h=cellAt(e);hover=h;
+  const ex=towers.find(x=>x.c===h.c&&x.r===h.r);
+  if(ex){selT=ex;pick=null;info();ui();return}
+  if(pick&&canBuild(h.c,h.r)){
+    const T=TT[pick];
+    if(gold<T.cost){$('gold').style.color='#ff6b6b';setTimeout(()=>$('gold').style.color='',300);return}
+    gold-=T.cost;
+    towers.push({k:pick,c:h.c,r:h.r,x:(h.c+.5)*C,y:(h.r+.5)*C,lv:1,cd:0,spent:T.cost,ang:0,tg:0,rec:0});
+    burst((h.c+.5)*C,(h.r+.5)*C,T.col,8);snd('p',440,.1,'triangle',.06,200);ui();return;
+  }
+  selT=null;info();ui();
 });
-canvas.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && !usingKeys) cursor = cellAt(e.clientX, e.clientY); });
-
-const MOVES = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-window.addEventListener("keydown", (e) => {
-  const k = e.code;
-  if (MOVES[k] || k === "Space" || k === "Enter") e.preventDefault();
-  if (state !== "playing") { if (k === "Enter" || k === "Space") begin(); return; }
-  usingKeys = true;
-  if (MOVES[k]) {
-    cursor = { x: Math.max(0, Math.min(COLS - 1, cursor.x + MOVES[k][0])), y: Math.max(0, Math.min(ROWS - 1, cursor.y + MOVES[k][1])) };
-  } else if (k === "Digit1" || k === "Digit2" || k === "Digit3") selected = Number(k.slice(5)) - 1;
-  else if (k === "Enter" || k === "KeyB") buildOrUpgrade(cursor.x, cursor.y);
-  else if (k === "Space" || k === "KeyN") nextWave();
-  else if (k === "KeyF") speed = speed === 1 ? 2 : 1;
+addEventListener('keydown',e=>{
+  const k=e.key;
+  if(k>='1'&&k<='4'&&!menuOn)choose(KEYS[+k-1]);
+  else if(k===' '){e.preventDefault();startWave()}
+  else if(k==='Escape'){pick=null;selT=null;info();ui()}
+  else if(k==='u'||k==='U')upgrade();
+  else if((k==='t'||k==='T')&&selT){selT.tg=(selT.tg+1)%4;info()}
+  else if(k==='p'||k==='P')togglePause();
 });
+$('start').onclick=startWave;
+$('bp').onclick=togglePause;
+$('bs').onclick=()=>{mute=!mute;$('bs').textContent=mute?'🔇':'🔊'};
+$('spd').onclick=()=>{speed=speed%3+1;$('spd').textContent='x'+speed};
+$('auto').onclick=()=>{auto=!auto;autoT=1;$('auto').classList.toggle('on',auto)};
+$('play').onclick=()=>{menuOn=false;$('menu').style.display='none';reset();snd('w',330,.3,'triangle',.06,300)};
 
-window.addEventListener("resize", resize);
-resize();
-begin(); state = "ready";            // set up an empty map behind the start screen
-requestAnimationFrame((t) => { last = t; loop(t); });
+/* ---------- cikls ---------- */
+let last=performance.now(),acc=0;
+function loop(n){
+  const dt=Math.min(.1,(n-last)/1000);last=n;time+=dt;
+  if(!paused&&!menuOn){acc+=dt*speed;while(acc>=1/60){update(1/60);acc-=1/60}}
+  draw();ui();requestAnimationFrame(loop);
+}
+setMap(0);reset();menuUI();requestAnimationFrame(loop);
 </script>
 </body>
 </html>
