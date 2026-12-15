@@ -1,70 +1,188 @@
-<html lang="en"><head>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: black;
-      overflow: hidden;
-      height: 100%;
-      width: 100%;
-    }
-
-    #flash-container {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      background: black;
-    }
-
-    ruffle-player {
-      width: 100%;
-      height: 100%;
-      background: black;
-      display: block;
-    }
-  </style>
-  <script src="https://cdn.jsdelivr.net/npm/@ruffle-rs/ruffle@0.2.0-nightly.2025.10.2/ruffle.min.js"></script>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>タワーディフェンス 無料｜ダウンロードなしでブラウザですぐ遊べる防衛ゲーム｜ひなテックGames</title>
+  <meta name="description" content="タワーディフェンスを無料でプレイ！ダウンロードなし・インストール不要・登録不要でブラウザからすぐ遊べる防衛ゲーム。6種類のタワーを配置して敵の侵攻を防ぎ、ウェーブをクリアしてハイスコアを目指そう。攻略のコツも解説。PC・スマホ対応。">
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="style.css?v=20260607">
+  <link rel="stylesheet" href="../../css/leaderboard.css">
 </head>
 <body>
-  <div id="flash-container" style="width: 774px; height: 580px;"><ruffle-player style="width: 100%; height: 100%; background: black;"></ruffle-player></div>
+  <div id="header"></div>
 
-  <script>
-    const container = document.getElementById("flash-container");
+  <div class="game-page">
+    <h1 class="game-page-title">タワーディフェンス</h1>
+    <div class="game-page-tags">
+      <a href="../../tags/strategy/" class="tag">ストラテジー</a>
+      <a href="../../tags/tower-defense/" class="tag">タワーディフェンス</a>
+    </div>
 
-    function resizeGame() {
-      const windowWidth = window.innerWidth;
-      const windowHeight = window.innerHeight;
-      const aspectRatio = 4 / 3;
+    <p class="game-lead">6種類のタワーを設置して、道を進む敵の侵攻を防ぐ戦略ゲーム。<strong>ダウンロード不要・登録不要</strong>で、PCでもスマホでもブラウザからすぐ無料で遊べます。</p>
 
-      let width = Math.floor(windowWidth);
-      let height = Math.floor(windowWidth / aspectRatio);
+    <div class="game-container">
+      <div class="score-area">
+        <div class="score-box">
+          <span class="score-label">スコア</span>
+          <span class="score-value" id="score">0</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label">ベスト</span>
+          <span class="score-value" id="best-score">0</span>
+        </div>
+        <button class="btn-new-game" id="btn-new-game">New Game</button>
+      </div>
 
-      if (height > windowHeight) {
-        height = Math.floor(windowHeight);
-        width = Math.floor(height * aspectRatio);
-      }
+      <div class="game-hud">
+        <div class="hud-item">
+          <span class="hud-label">WAVE</span>
+          <span class="hud-value" id="wave">1</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">LIFE</span>
+          <span class="hud-value" id="lives">10</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">GOLD</span>
+          <span class="hud-value" id="gold">100</span>
+        </div>
+      </div>
 
-      container.style.width = `${width}px`;
-      container.style.height = `${height}px`;
-    }
+      <div class="tower-select">
+        <button class="tower-btn selected" data-tower="normal">
+          <span class="tower-icon" style="background:#3498DB"></span>
+          <span class="tower-info">ノーマル<br><small>20G</small></span>
+        </button>
+        <button class="tower-btn" data-tower="fast">
+          <span class="tower-icon" style="background:#2ECC71"></span>
+          <span class="tower-info">はやい<br><small>35G</small></span>
+        </button>
+        <button class="tower-btn" data-tower="strong">
+          <span class="tower-icon" style="background:#E74C3C"></span>
+          <span class="tower-info">つよい<br><small>50G</small></span>
+        </button>
+        <button class="tower-btn" data-tower="slow">
+          <span class="tower-icon" style="background:#9B59B6"></span>
+          <span class="tower-info">スロウ<br><small>30G</small></span>
+        </button>
+        <button class="tower-btn" data-tower="splash">
+          <span class="tower-icon" style="background:#F39C12"></span>
+          <span class="tower-info">ばくはつ<br><small>60G</small></span>
+        </button>
+        <button class="tower-btn" data-tower="sniper">
+          <span class="tower-icon" style="background:#1ABC9C"></span>
+          <span class="tower-info">スナイパー<br><small>75G</small></span>
+        </button>
+        <button class="tower-btn tower-btn-sell" data-tower="sell">
+          <span class="tower-icon" style="background:#999"></span>
+          <span class="tower-info">撤去<br><small>半額戻る</small></span>
+        </button>
+      </div>
 
-    window.addEventListener("resize", resizeGame);
-    window.addEventListener("DOMContentLoaded", () => {
-      resizeGame();
+      <div class="speed-control">
+        <button class="speed-btn selected" data-speed="1" id="btn-speed-1">x1</button>
+        <button class="speed-btn" data-speed="2" id="btn-speed-2">x2</button>
+        <button class="speed-btn" data-speed="3" id="btn-speed-3">x3</button>
+      </div>
 
-      const ruffle = window.RufflePlayer?.newest() || window.RufflePlayer?.createPlayer();
-      if (ruffle && container) {
-        const player = ruffle.createPlayer();
-        player.style.width = "100%";
-        player.style.height = "100%";
-        player.style.background = "black";
-        container.appendChild(player);
-        player.load("https://cdn.jsdelivr.net/gh/bubbls/UGS-file-encryption@main/bloons-tower-defense-1.swf");
-      } else {
-        container.textContent = "Ruffle failed to load.";  
-      }
-    });
-  </script>
+      <div class="board-wrapper">
+        <canvas id="game-canvas"></canvas>
 
-</body></html>
+        <div class="game-overlay" id="game-over-overlay">
+          <div class="overlay-content">
+            <h2>ゲームオーバー</h2>
+            <p>スコア: <span id="final-score">0</span></p>
+            <p class="best-result" id="best-result"></p>
+            <button class="btn-primary" id="btn-retry">もう一度遊ぶ</button>
+          </div>
+        </div>
+
+        <div class="game-overlay active" id="game-start-overlay">
+          <div class="overlay-content">
+            <h2>タワーディフェンス</h2>
+            <p>タワーを設置して<br>敵の侵攻を防げ！</p>
+            <button class="btn-primary" id="btn-start">ゲームスタート</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ゲーム枠直下の広告（hinata-game-below） -->
+
+    <div class="game-instructions">
+      <h3>遊び方</h3>
+      <ul>
+        <li><strong>PC</strong>: マップ上の空きマスをクリックしてタワーを設置</li>
+        <li><strong>スマホ</strong>: 空きマスをタップしてタワーを設置</li>
+        <li>敵は道に沿って進む。タワーは自動で攻撃する</li>
+        <li>敵を倒すとゴールドを獲得。タワー設置に使おう</li>
+        <li>敵がゴールに到達するとライフが減る。0になるとゲームオーバー</li>
+        <li>6種類のタワーを使い分けてハイスコアを目指そう！</li>
+        <li>設置済みタワーは「撤去」モードで壊すと半額のゴールドが戻る</li>
+        <li>早送りボタン（x1/x2/x3）でスピードを変えられる</li>
+      </ul>
+    </div>
+
+    <div class="game-instructions">
+      <h3>タワーディフェンスとは？</h3>
+      <p>タワーディフェンス（TD）は、決まったルートを進んでくる敵を、道沿いに設置した防衛タワーで迎え撃つストラテジーゲームの定番ジャンルです。限られた資金でどのタワーを・どこに・どの順番で置くかを考える「配置の戦略性」が最大の魅力で、同じステージでも配置しだいで結果が大きく変わります。このタワーディフェンスは、ブラウザだけで遊べる無料のウェーブ制TD。性質の違う6種類のタワーと撤去（半額返金）、x3までの早送りを備え、じっくり考える戦略性とサクサク進むテンポを両立しています。さらに歯ごたえが欲しい人には、複数経路や空中敵・タワー合体を追加した続編「<a href="../tower-defense-2/">タワーディフェンス２</a>」もおすすめです。</p>
+    </div>
+
+    <div class="game-instructions">
+      <h3>タワーディフェンス攻略のコツ</h3>
+      <ul>
+        <li><strong>カーブや交差点に集中</strong>：敵が長く射程内に留まる曲がり角にタワーを固めると効率よく削れる。</li>
+        <li><strong>序盤はノーマルで資金を貯める</strong>：いきなり高額タワーを置かず、安いタワーで稼いでから強化する。</li>
+        <li><strong>スロウで足止め＋火力で削る</strong>：スロウタワーで遅くした敵を、つよい・スナイパーでまとめて倒す。</li>
+        <li><strong>ばくはつは密集に強い</strong>：敵が固まって出るウェーブには範囲攻撃のばくはつタワーが効く。</li>
+        <li><strong>ゴールドを使い切らない</strong>：強いウェーブの前に少し残し、増援や強化に回せるようにする。</li>
+        <li><strong>射程の重なりを作る</strong>：複数タワーの射程が重なる場所に敵を通すと集中砲火で一気に削れる。カーブの内側が特に強い。</li>
+        <li><strong>撤去で配置を組み直す</strong>：撤去は半額戻るので、終盤に序盤用の安いタワーをスナイパーなど高火力タワーへ置き換えるのも有効。</li>
+        <li><strong>新しい敵が出るウェーブはx1で</strong>：倍速は便利だが、初見の敵は等速で動きを確認してから加速すると事故が減る。</li>
+      </ul>
+    </div>
+
+    <div class="game-instructions">
+      <h3>よくある質問</h3>
+      <ul>
+        <li><strong>Q. 無料で遊べますか？</strong><br>A. はい、完全無料です。料金や課金は一切ありません。</li>
+        <li><strong>Q. 「防衛ゲーム」「ディフェンスゲーム」「TD」とは同じものですか？</strong><br>A. 同じジャンルです。タワーディフェンスは「防衛ゲーム」「ディフェンスゲーム」「TD」「タワーディフェンスゲーム」などと呼ばれる、拠点を守る戦略ゲームの定番です。</li>
+        <li><strong>Q. ダウンロードやインストールは必要？</strong><br>A. 不要です。ブラウザを開くだけですぐに遊べます。</li>
+        <li><strong>Q. スマホでも遊べますか？</strong><br>A. 遊べます。スマホは空きマスをタップしてタワーを設置、PCはクリックで設置します。</li>
+        <li><strong>Q. タワーはどう使い分けますか？</strong><br>A. スロウで足止め、ばくはつで密集処理、スナイパーで遠距離狙撃など、ウェーブに合わせて組み合わせます。</li>
+        <li><strong>Q. スコアは保存されますか？</strong><br>A. ベストスコアは自動で保存され、ランキングにスコアを登録することもできます。</li>
+        <li><strong>Q. 続編はありますか？</strong><br>A. あります。10ステージ制・複数経路・空中敵・タワー合体を追加した「<a href="../tower-defense-2/">タワーディフェンス２</a>」も無料で遊べます。</li>
+        <li><strong>Q. なかなかクリアできないときは？</strong><br>A. 敵が長く射程内に留まるカーブ周辺へ集中投資し、スロウで足止めしてから火力タワーで削る形を先に作るのが定石です。</li>
+      </ul>
+    </div>
+
+    <div class="game-promo">
+      <h3>このゲーム、自分でも作れるよ！</h3>
+      <p>
+        経路探索、タワーのAI、ウェーブ管理など<br>
+        ゲーム開発の面白い要素が詰まっています。<br><br>
+        ひなテックでは、こうしたゲームの<br>
+        作り方を楽しく学べます！
+      </p>
+      <div class="promo-links">
+        <a href="tutorial/" class="btn-primary">このゲームの作り方を見る →</a>
+        <a href="https://hinata-ya.tech/online/" class="btn-primary" data-class-link="game-promo">オンラインで習ってみる（全国OK）→</a>
+        <a href="source/" class="btn-secondary">ソースコードを見る →</a>
+        <a href="scratch/" class="btn-secondary">🐱 Scratch版で中を見る →</a>
+      </div>
+    </div>
+
+    <div class="other-games">
+      <a href="../../">&larr; 他のゲームも遊ぶ</a>
+    </div>
+  </div>
+
+  <div id="footer"></div>
+
+  <script src="../../js/common.js?v=20260914" data-base="../../"></script>
+  <script src="../../js/leaderboard.js?tmp=1214"></script>
+  <script src="../../js/game-audio.js?v=20260902"></script>
+  <script src="game.js?v=20260902"></script>
+</body>
+</html>
